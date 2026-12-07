@@ -405,9 +405,35 @@ function pullAllImagesOf() {
    podman pull --all-tags $1
 }
 
+# Translate `uname -m` into the architecture name podman/OCI uses.
+# Most names are identical (ppc64le, s390x, riscv64); these are not.
+function ociArch() {
+  case `uname -m` in
+    x86_64)    echo amd64 ;;
+    aarch64)   echo arm64 ;;
+    armv7l)    echo arm   ;;
+    i386|i686) echo 386   ;;
+    *)         uname -m   ;;
+  esac
+}
+
 function pullSelectedImage() {
    # centos/fedora:version
-   podman pull $1:$2
+   local image="$1:$2"
+   podman pull "$image"
+   # When the registry has no image for our architecture, podman happily pulls
+   # one built for a different one and only *warns* about it - it exits 0 even
+   # when --platform is passed explicitly. The mismatch then resurfaces much
+   # later, as "exec /bin/sh: exec format error" on the first RUN of a build,
+   # a long way from its cause. Fail here instead, where it is obvious.
+   local want=`ociArch`
+   local got=`podman image inspect --format '{{.Architecture}}' "$image"`
+   if [ "x$got" != "x$want" ]; then
+     echo "ERROR: $image is built for $got, but this host needs $want."
+     echo "ERROR: the registry has no $want build of $image."
+     return 1
+   fi
+   echo "$image is built for $got, as expected"
 }
 
 function listFedoras() {
@@ -420,7 +446,13 @@ export CENTOS_IMAGE_FQN="quay.io/centos/centos"
 export FEDORA_IMAGE_FQN="quay.io/fedora/fedora"
 
 function pullAllImages() {
-  for x in 7 8 stream9 stream10 ; do 
+  for x in 7 8 stream9 stream10 ; do
+    # the el7 tests themselves are skipped on these arches (exitOnNonEl7Arch),
+    # so do not fail the whole suite pulling an image nothing will use
+    if [ "x$x" == "x7" ] && ! isEl7Arch ; then
+      echo "Not pulling $CENTOS_IMAGE_FQN:$x - no el7 base image for `uname -m`"
+      continue
+    fi
     pullSelectedImage "$CENTOS_IMAGE_FQN" $x
   done
  for x in  `listFedoras` ; do 
@@ -574,9 +606,13 @@ function exitOnAarch64() {
 # "exec /bin/sh: exec format error".
 EL7_ARCHES="x86_64"
 
-function exitOnNonEl7Arch() {
+function isEl7Arch() {
   local arch=`uname -m`
-  if [[ " $EL7_ARCHES " != *" $arch "* ]]; then
+  [[ " $EL7_ARCHES " == *" $arch "* ]]
+}
+
+function exitOnNonEl7Arch() {
+  if ! isEl7Arch ; then
       echo "$SKIPPED_ON_NON_EL7_ARCH"
     exit 0
   fi
