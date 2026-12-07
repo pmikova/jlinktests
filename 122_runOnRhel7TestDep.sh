@@ -16,7 +16,7 @@ readonly SCRIPT_DIR="$( cd -P "$( dirname "$SCRIPT_SOURCE" )" && pwd )"
 source "$SCRIPT_DIR/testlib.bash"
 
 exitOnWindows
-exitOnAarch64
+exitOnNonEl7Arch
 parseArguments "$@"
 processArguments
 setup

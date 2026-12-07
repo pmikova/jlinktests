@@ -16,6 +16,7 @@ readonly LIBJLINK_SCRIPT_DIR="$( cd -P "$( dirname "$SCRIPT_SOURCE" )" && pwd )"
 SKIPPED="!skipped!, because os of build is newer then os of run. !skipped!"
 SKIPPED_ON_WIN="!skipped!, because is not relevant on windows. !skipped!"
 SKIPPED_ON_AARCH64="!skipped!, because it fails mysteriously on aarch64 !skipped!"
+SKIPPED_ON_NON_EL7_ARCH="!skipped!, because there is no el7 base container image for this architecture. !skipped!"
 SKIPPED_ON_HEADLESS_CONTAINER="!skipped!, because this is a headless container. !skipped!"
 SKIPPED_ON_HEADLESS="!skipped! because this is headless system and we require X.  !skipped!"
 SKIPPED_ON_GH="!skipped!  misbehaves in GH actions !skipped!"
@@ -562,6 +563,21 @@ function exitOnWindows() {
 function exitOnAarch64() {
   if [[ `uname -m` == aarch64 ]]; then
       echo "$SKIPPED_ON_AARCH64"
+    exit 0
+  fi
+}
+
+# Architectures the el7 container tests can run on.
+# $CENTOS_IMAGE_FQN:7 is a single-arch amd64 manifest - quay.io publishes no
+# ppc64le/s390x/aarch64 variant of it. On any other arch podman silently pulls
+# the amd64 image and the build dies on the first RUN with
+# "exec /bin/sh: exec format error".
+EL7_ARCHES="x86_64"
+
+function exitOnNonEl7Arch() {
+  local arch=`uname -m`
+  if [[ " $EL7_ARCHES " != *" $arch "* ]]; then
+      echo "$SKIPPED_ON_NON_EL7_ARCH"
     exit 0
   fi
 }
