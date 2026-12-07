@@ -420,7 +420,10 @@ function ociArch() {
 function pullSelectedImage() {
    # centos/fedora:version
    local image="$1:$2"
-   podman pull "$image"
+   if ! podman pull "$image" ; then
+     echo "ERROR: failed to pull $image"
+     return 1
+   fi
    # When the registry has no image for our architecture, podman happily pulls
    # one built for a different one and only *warns* about it - it exits 0 even
    # when --platform is passed explicitly. The mismatch then resurfaces much
@@ -446,6 +449,9 @@ export CENTOS_IMAGE_FQN="quay.io/centos/centos"
 export FEDORA_IMAGE_FQN="quay.io/fedora/fedora"
 
 function pullAllImages() {
+  # keep going after a bad image and report them all at the end, so one run
+  # names every gap instead of making you fix them one re-run at a time
+  local unusable=""
   for x in 7 8 stream9 stream10 ; do
     # the el7 tests themselves are skipped on these arches (exitOnNonEl7Arch),
     # so do not fail the whole suite pulling an image nothing will use
@@ -453,11 +459,18 @@ function pullAllImages() {
       echo "Not pulling $CENTOS_IMAGE_FQN:$x - no el7 base image for `uname -m`"
       continue
     fi
-    pullSelectedImage "$CENTOS_IMAGE_FQN" $x
+    pullSelectedImage "$CENTOS_IMAGE_FQN" $x || unusable="$unusable $CENTOS_IMAGE_FQN:$x"
   done
- for x in  `listFedoras` ; do 
-    pullSelectedImage "$FEDORA_IMAGE_FQN" $x
+ for x in  `listFedoras` ; do
+    pullSelectedImage "$FEDORA_IMAGE_FQN" $x || unusable="$unusable $FEDORA_IMAGE_FQN:$x"
   done
+  if [ "x$unusable" != "x" ] ; then
+    echo "ERROR: no usable `ociArch` image could be pulled for:"
+    for i in $unusable ; do
+      echo "ERROR:   $i"
+    done
+    return 1
+  fi
 }
 
 function isFromRpm() {
