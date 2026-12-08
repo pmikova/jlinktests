@@ -179,13 +179,26 @@ function diffImages() {
 # without cleaned images, the image cache canbe reused, and then the "hello world" is not printed out
 function cleanRuntimeImages() {
   set +e
-   podman image rm -f `podman images --format "table  {{.Repository}} {{.ID}}"  | grep "<none>" | sed "s/.* //"`
+   # unquoted on purpose - there may be several ids to remove.
+   # skip the call when there is nothing, otherwise podman answers
+   # "Error: image name or ID must be specified" in every single test log
+   local images=`podman images --format "table  {{.Repository}} {{.ID}}"  | grep "<none>" | sed "s/.* //"`
+   if [ "x$images" != "x" ] ; then
+     podman image rm -f $images
+   else
+     echo "no leftover images to clean"
+   fi
   set -e
 }
 
 function cleanLeftoverImages() {
   set +e
-   podman image rm -f `podman images --format "table  {{.Repository}} {{.ID}}"  | grep -e "-$jlinktest" | sed "s/.* //"`
+   local images=`podman images --format "table  {{.Repository}} {{.ID}}"  | grep -e "-$jlinktest" | sed "s/.* //"`
+   if [ "x$images" != "x" ] ; then
+     podman image rm -f $images
+   else
+     echo "no leftover images to clean"
+   fi
   set -e
 }
 
