@@ -15,7 +15,6 @@ readonly LIBJLINK_SCRIPT_DIR="$( cd -P "$( dirname "$SCRIPT_SOURCE" )" && pwd )"
 
 SKIPPED="!skipped!, because os of build is newer then os of run. !skipped!"
 SKIPPED_ON_WIN="!skipped!, because is not relevant on windows. !skipped!"
-SKIPPED_ON_AARCH64="!skipped!, because it fails mysteriously on aarch64 !skipped!"
 SKIPPED_ON_NON_EL7_ARCH="!skipped!, because there is no el7 base container image for this architecture. !skipped!"
 SKIPPED_ON_HEADLESS_CONTAINER="!skipped!, because this is a headless container. !skipped!"
 SKIPPED_ON_HEADLESS="!skipped! because this is headless system and we require X.  !skipped!"
@@ -412,12 +411,6 @@ function getOsName() {
   fi
 }
 
-## TODO: Remove this
-function pullAllImagesOf() {
-   # centos/fedora
-   podman pull --all-tags $1
-}
-
 # Translate `uname -m` into the architecture name podman/OCI uses.
 # Most names are identical (ppc64le, s390x, riscv64); these are not.
 function ociArch() {
@@ -509,10 +502,6 @@ function runOnRhelLimited() {
   fi
 }
 
-##TODO: To be remove in the next maintenance update.
-function runOnRhel6() {
-  runOnRhelLimited $1 6 $2
-}
 function runOnRhel7() {
   runOnRhelLimited $1 7 $2
 }
@@ -614,13 +603,6 @@ function assertTestDepndence() {
 function exitOnWindows() {
   if [[ `uname -s` == *NT* ]]; then
       echo "$SKIPPED_ON_WIN"
-    exit 0
-  fi
-}
-
-function exitOnAarch64() {
-  if [[ `uname -m` == aarch64 ]]; then
-      echo "$SKIPPED_ON_AARCH64"
     exit 0
   fi
 }
